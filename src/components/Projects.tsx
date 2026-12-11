@@ -1,5 +1,9 @@
-import React, { useState } from 'react';
-import { PROJECTS } from '../data/portfolioData';
+import { useLayoutEffect, useRef, useState } from 'react';
+import { ArrowUpRight, ChevronDown, ChevronUp, Play, X } from 'lucide-react';
+import { PROFILE, PROJECTS } from '../data/portfolioData';
+import { CATEGORIES, type Category, type Project } from '../types';
+import { playCutePop } from '../utils/audio';
+import { Folder, GitHubIcon } from './Icons';
 import { PolarBearDemo } from './demos/PolarBearDemo';
 import { CanvasDemo } from './demos/CanvasDemo';
 import { KnightEngineDemo } from './demos/KnightEngineDemo';
@@ -7,160 +11,116 @@ import { RasterizerDemo } from './demos/RasterizerDemo';
 import { AllocatorDemo } from './demos/AllocatorDemo';
 import { SqlDemo } from './demos/SqlDemo';
 import { ContainerDemo } from './demos/ContainerDemo';
-import { Decoration } from './Decorations';
-import { playCutePop } from '../utils/audio';
 
-export const Projects: React.FC = () => {
-  const [selectedDemoId, setSelectedDemoId] = useState<string | null>('polar-bear');
+const demos = {
+  rasterizer: RasterizerDemo, sql: SqlDemo, engine: KnightEngineDemo,
+  canvas: CanvasDemo, allocator: AllocatorDemo, polarbear: PolarBearDemo, container: ContainerDemo,
+};
+const featured = 3;
 
-  const handleToggleDemo = (id: string) => {
-    playCutePop(890);
-    setSelectedDemoId((prev) => (prev === id ? null : id));
-  };
+export function Cover({ index }: { index: number }) {
+  // Read one cell of the two by four illustration sheet, with a small bleed at each seam.
+  const x = index % 2 ? 99.5 : 0.5;
+  const y = 0.25 + Math.floor(index / 2) * (99.5 / 3);
+  return <div className="cover" aria-hidden="true" style={{ backgroundPosition: x + '% ' + y + '%' }} />;
+}
+
+export function Projects({ openProject }: { openProject: (p: Project) => void }) {
+  const [category, setCategory] = useState<Category>('All');
+  const [expanded, setExpanded] = useState(false);
+  const firstExtra = useRef<HTMLButtonElement>(null);
+  const projects = category === 'All'
+    ? PROJECTS.slice(0, expanded ? PROJECTS.length : featured)
+    : PROJECTS.filter(p => p.categories.includes(category));
+
+  function toggle() {
+    playCutePop();
+    setExpanded(!expanded);
+    requestAnimationFrame(() => {
+      if (expanded) document.getElementById('projects')?.scrollIntoView();
+      else {
+        firstExtra.current?.closest('article')?.scrollIntoView({ block: 'start' });
+        firstExtra.current?.focus({ preventScroll: true });
+      }
+    });
+  }
 
   return (
-    <div className="window-wrap">
-      <section className="window" id="projects">
-        <header className="window__bar">
-          <span className="window__title">EXEC // GAME ENGINES &amp; SYSTEMS PROJECTS</span>
-          <span className="dots" aria-hidden="true">
-            <i></i>
-            <i></i>
-            <i></i>
-          </span>
-        </header>
+    <section id="projects" aria-labelledby="projects-title">
+      <div className="section-head">
+        <h2 id="projects-title"><Folder />Projects</h2>
+        <div className="filters" role="group" aria-label="Filter projects">
+          {CATEGORIES.map(c => <button type="button" key={c} aria-pressed={category === c}
+            onClick={() => { playCutePop(); setCategory(c); setExpanded(c === 'All'); }}>{c}</button>)}
+        </div>
+      </div>
+      <div className="project-grid" id="gallery">
+        {projects.map((project, index) => (
+          <article className="project window" key={project.repo}>
+            <Cover index={project.cover} />
+            <div className="card-body">
+              <h3>{project.title}</h3>
+              <p>{project.description}</p>
+              <ul className="tags">{project.stack.map(s => <li key={s}>{s}</li>)}</ul>
+              <div className="card-links">
+                <button type="button" aria-haspopup="dialog" ref={index === featured ? firstExtra : undefined}
+                  aria-label={'Explore ' + project.title} onClick={() => { playCutePop(); openProject(project); }}>
+                  <Play size={15} fill="currentColor" /> Explore
+                </button>
+                <a href={PROFILE.github + '/' + project.repo} target="_blank" rel="noreferrer" aria-label={project.title + ' source on GitHub'}>
+                  <GitHubIcon />Source<ArrowUpRight size={16} />
+                </a>
+              </div>
+            </div>
+          </article>
+        ))}
+      </div>
+      <p className="sr-only" role="status">Showing {projects.length} projects in {category}</p>
+      {category === 'All' && <button type="button" className="btn more" aria-controls="gallery" aria-expanded={expanded} onClick={toggle}>
+        {expanded ? <>Show fewer <ChevronUp /></> : <>View all {PROJECTS.length} projects <ChevronDown /></>}
+      </button>}
+    </section>
+  );
+}
 
-        <div className="window__body">
-          <div className="card-grid">
-            {PROJECTS.map((proj) => {
-              const isDemoActive = selectedDemoId === proj.id;
+export function ProjectDialog({ project, close }: { project: Project; close: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const Demo = demos[project.demo];
+  const repo = PROFILE.github + '/' + project.repo;
 
-              return (
-                <article
-                  key={proj.id}
-                  className={`card ${proj.cardClass}`}
-                >
-                  {/* Card Header with Badge, Category, and Title */}
-                  <div>
-                    <div className="flex items-center justify-between gap-3 mb-2">
-                      <span className="label text-xs" style={{ color: 'var(--purple-d)' }}>
-                        {proj.category}
-                      </span>
-                      <span className="badge">
-                        {proj.badgeNum}
-                      </span>
-                    </div>
+  // Close the native dialog before React removes it so focus returns to the opener.
+  useLayoutEffect(() => {
+    const node = dialog.current!;
+    node.showModal();
+    return () => node.close();
+  }, []);
 
-                    <h3 className="text-xl sm:text-2xl font-bold tracking-tight mb-2">
-                      {proj.title}
-                    </h3>
-
-                    <p className="text-sm font-medium leading-relaxed mb-3">
-                      {proj.shortDesc}
-                    </p>
-
-                    {/* Benchmark & Core Specs Inset Box */}
-                    {proj.benchmark && (
-                      <div className="card__inset mb-3" style={{ background: 'var(--paper)' }}>
-                        <span className="label block text-[10px] mb-0.5" style={{ color: 'var(--purple-d)' }}>
-                          PROJECT BENCHMARK // SPECS:
-                        </span>
-                        <span className="font-bold text-xs" style={{ color: 'var(--ink)' }}>
-                          ★ {proj.benchmark}
-                        </span>
-                      </div>
-                    )}
-
-                    {/* Tech Tags */}
-                    <div className="tag-row mb-3">
-                      {proj.techStack.map((tech) => (
-                        <span key={tech} className="tag">
-                          {tech}
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* Interactive Demo Inset Drawer */}
-                  <div>
-                    {isDemoActive && (
-                      <div className="mb-3 space-y-2">
-                        {/* Subtle disclosure distinguishing simulation from actual project */}
-                        <div
-                          className="card__inset py-1.5 px-3 text-[11px] font-mono border-dashed"
-                          style={{ background: 'var(--cream)', color: 'var(--purple-d)' }}
-                        >
-                          ℹ️ <em>Browser-based simulation — illustrates project concepts; does not execute the original project implementation.</em>
-                        </div>
-
-                        {proj.demoType === 'polarbear' && <PolarBearDemo />}
-                        {proj.demoType === 'canvas' && <CanvasDemo />}
-                        {proj.demoType === 'engine' && <KnightEngineDemo />}
-                        {proj.demoType === 'rasterizer' && <RasterizerDemo />}
-                        {proj.demoType === 'allocator' && <AllocatorDemo />}
-                        {proj.demoType === 'sql' && <SqlDemo />}
-                        {proj.demoType === 'container' && <ContainerDemo />}
-                      </div>
-                    )}
-
-                    {/* Action Buttons */}
-                    <div className="flex flex-wrap items-center gap-2 pt-3 border-t border-[var(--ink)]/30">
-                      <button
-                        type="button"
-                        onClick={() => handleToggleDemo(proj.id)}
-                        className={`btn ${isDemoActive ? 'btn--secondary' : ''}`}
-                        style={{ padding: '8px 14px', fontSize: '0.78rem' }}
-                      >
-                        <span>{isDemoActive ? '▲ CLOSE PREVIEW' : '▼ INTERACTIVE PREVIEW'}</span>
-                      </button>
-
-                      <a
-                        href={proj.githubUrl}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="btn btn--secondary"
-                        style={{ padding: '8px 14px', fontSize: '0.78rem' }}
-                        title={`View source code for ${proj.title} on GitHub`}
-                      >
-                        <span>SOURCE CODE ↗</span>
-                      </a>
-
-                      {proj.architectureUrl && (
-                        <a
-                          href={proj.architectureUrl}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="btn btn--secondary"
-                          style={{ padding: '8px 14px', fontSize: '0.78rem' }}
-                          title={`View architecture documentation for ${proj.title}`}
-                        >
-                          <span>ARCHITECTURE ↗</span>
-                        </a>
-                      )}
-
-                      {proj.videoUrl && (
-                        <a
-                          href={proj.videoUrl}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="btn btn--secondary"
-                          style={{ padding: '8px 14px', fontSize: '0.78rem' }}
-                          title={`Watch gameplay / video demo of ${proj.title}`}
-                        >
-                          <span>GAMEPLAY / VIDEO ↗</span>
-                        </a>
-                      )}
-                    </div>
-                  </div>
-                </article>
-              );
-            })}
+  return (
+    <dialog className="window project-dialog" ref={dialog} aria-labelledby="detail-name"
+      onCancel={close} onClick={event => { if (event.target === dialog.current) close(); }}>
+      <div className="dialog-inner">
+        <div className="title-bar">
+          <span className="file"><Folder />project_details</span>
+          <div className="window-controls">
+            <button type="button" onClick={close} aria-label="Close project"><X /></button>
           </div>
         </div>
-      </section>
-
-      {/* Decorative Heart SVG on bottom-left corner */}
-      <Decoration position="bottom-left" type="heart" />
-    </div>
+        <div className="details">
+          <div className="detail-head">
+            <h2 id="detail-name">{project.title}</h2>
+            <a className="social" href={repo} target="_blank" rel="noreferrer"><GitHubIcon />Source<ArrowUpRight size={16}/></a>
+          </div>
+          <p>{project.detail}</p>
+          {project.evidence && <p className="evidence">{project.evidence.text}{' '}
+            <a href={repo + project.evidence.link} target="_blank" rel="noreferrer">{project.evidence.label} ↗</a>
+          </p>}
+          <div className="demo">
+            <h3>Interactive preview</h3>
+            <p className="demo-caption">This browser simulation illustrates the idea. The C++ project runs separately.</p>
+            <Demo />
+          </div>
+        </div>
+      </div>
+    </dialog>
   );
-};
+}

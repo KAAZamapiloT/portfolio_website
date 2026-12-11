@@ -1,94 +1,83 @@
-import React, { useState } from 'react';
-import { isSoundEnabled, setSoundEnabled, playCutePop } from '../utils/audio';
+import { useEffect, useRef, useState } from 'react';
+import { Download, Menu, X } from 'lucide-react';
+import { RESUMES } from '../data/portfolioData';
+import { LoFiPlayer } from './LoFiPlayer';
+import { playCutePop } from '../utils/audio';
 
-interface NavbarProps {
-  activeSection: string;
-  setActiveSection: (sec: string) => void;
-}
+const pages = [
+  ['hero', 'Home'], ['projects', 'Projects'], ['skills', 'Skills'],
+  ['work', 'Experience'], ['contact', 'Contact'],
+];
 
-export const Navbar: React.FC<NavbarProps> = ({
-  activeSection,
-  setActiveSection,
-}) => {
-  const [soundOn, setSoundOn] = useState(isSoundEnabled());
+export function Navbar() {
+  const [active, setActive] = useState('hero');
+  const [open, setOpen] = useState(false);
+  const header = useRef<HTMLElement>(null);
+  const menu = useRef<HTMLButtonElement>(null);
 
-  const handleSoundToggle = () => {
-    const next = !soundOn;
-    setSoundOn(next);
-    setSoundEnabled(next);
-  };
+  useEffect(() => {
+    const sections = pages.map(([id]) => document.getElementById(id)!);
+    const sync = () => {
+      const bottom = window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2;
+      const visible = sections.filter(el => el.getBoundingClientRect().top <= 140);
+      setActive(bottom ? 'contact' : visible[visible.length - 1]?.id || 'hero');
+    };
+    const observer = new ResizeObserver(sync);
+    observer.observe(document.body);
+    window.addEventListener('scroll', sync, { passive: true });
+    window.addEventListener('resize', sync);
+    sync();
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('scroll', sync);
+      window.removeEventListener('resize', sync);
+    };
+  }, []);
 
-  const navItems = [
-    { id: 'hero', label: 'about' },
-    { id: 'projects', label: 'projects' },
-    { id: 'skills', label: 'skills' },
-    { id: 'work', label: 'timeline' },
-    { id: 'contact', label: 'contact' },
-  ];
+  useEffect(() => {
+    if (!open) return;
+    const outside = (e: Event) => {
+      if (!header.current?.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener('pointerdown', outside);
+    document.addEventListener('focusin', outside);
+    return () => {
+      document.removeEventListener('pointerdown', outside);
+      document.removeEventListener('focusin', outside);
+    };
+  }, [open]);
 
-  const handleNavClick = (id: string) => {
-    playCutePop(880);
-    setActiveSection(id);
-    const element = document.getElementById(id);
-    if (element) {
-      element.scrollIntoView({ behavior: 'smooth' });
-    }
-  };
+  function visit() {
+    playCutePop();
+    setOpen(false);
+  }
 
   return (
-    <header className="pill nav-pill sticky top-3 z-40">
-      {/* Brand in terminal font */}
-      <div
-        onClick={() => handleNavClick('hero')}
-        className="flex items-center gap-2 cursor-pointer select-none"
-      >
-        <span className="badge" style={{ width: 34, height: 34, fontSize: '0.85rem' }}>
-          &gt;_
-        </span>
-        <span className="window__title" style={{ fontSize: '0.95rem' }}>
-          uday // dev.term
-        </span>
-      </div>
-
-      {/* Nav links */}
-      <nav className="nav-pill__links" aria-label="Main Navigation">
-        {navItems.map((item) => {
-          const isActive = activeSection === item.id;
-          return (
-            <button
-              key={item.id}
-              onClick={() => handleNavClick(item.id)}
-              className={`nav-pill__link ${isActive ? 'is-active' : ''}`}
-            >
-              {item.label}
-            </button>
-          );
-        })}
-      </nav>
-
-      {/* Primary Actions: Resume + Sound */}
-      <div className="flex items-center gap-2">
-        <a
-          href="/RESUME_Q-1.pdf"
-          target="_blank"
-          rel="noreferrer"
-          className="btn"
-          style={{ padding: '6px 16px', fontSize: '0.8rem' }}
-          title="Download Primary Resume (Resume Q)"
-        >
-          <span>resume.pdf</span>
+    <header className="site-header" ref={header} onKeyDown={e => {
+      if (open && e.key === 'Escape') { setOpen(false); menu.current?.focus(); }
+    }}>
+      <div className="shell nav-inner">
+        <a className="brand" href="#hero" aria-label="Uday Singh, home" onClick={visit}>
+          <img src="/computer.svg" width="42" height="39" alt="" />
+          <span>uday<span className="brand-dot">.</span>dev</span>
         </a>
-
-        <button
-          onClick={handleSoundToggle}
-          className="btn btn--secondary"
-          style={{ padding: '6px 12px', fontSize: '0.85rem' }}
-          title={soundOn ? 'Mute audio' : 'Enable audio'}
-          aria-label={soundOn ? 'Mute audio' : 'Enable audio'}
-        >
-          {soundOn ? '🔊' : '🔇'}
-        </button>
+        <nav id="nav" className={open ? 'open' : ''} aria-label="Main">
+          {pages.map(([id, title]) => (
+            <a key={id} href={'#' + id} aria-current={active === id ? 'location' : undefined} onClick={visit}>{title}</a>
+          ))}
+        </nav>
+        <div className="nav-actions">
+          <LoFiPlayer />
+          <a className="btn resume" href={RESUMES[0].file} download="Uday-Singh-Resume.pdf" onClick={visit}>
+            <Download size={18} strokeWidth={2.5} /> Resume
+          </a>
+          <button type="button" ref={menu} className="square mobile-menu" aria-controls="nav"
+            aria-label={open ? 'Close menu' : 'Open menu'} aria-expanded={open}
+            onClick={() => setOpen(!open)}>
+            {open ? <X size={21} /> : <Menu size={21} />}
+          </button>
+        </div>
       </div>
     </header>
   );
-};
+}

@@ -1,146 +1,65 @@
-import React from 'react';
+import { useEffect, useState } from 'react';
+import { ArrowDown, Mail, MapPin, Minus, Square, Terminal, X } from 'lucide-react';
+import { PROFILE } from '../data/portfolioData';
+import { Heart, SocialLinks } from './Icons';
 import { ChibiAvatar } from './ChibiAvatar';
-import { Decoration } from './Decorations';
-import { PERSONAL_INFO, PRIMARY_RESUME, ALTERNATIVE_RESUMES } from '../data/portfolioData';
 import { playCutePop } from '../utils/audio';
 
-export const Hero: React.FC = () => {
-  const handleScrollTo = (id: string) => {
-    playCutePop(820);
-    const element = document.getElementById(id);
-    if (element) {
-      element.scrollIntoView({ behavior: 'smooth' });
-    }
-  };
+type View = 'normal' | 'wide' | 'minimized' | 'closed';
+
+export function Hero() {
+  const [view, setView] = useState<View>('normal');
+
+  useEffect(() => {
+    const restore = (event: MouseEvent) => {
+      if ((event.target as Element).closest('a[href="#hero"]')) setView('normal');
+    };
+    document.addEventListener('click', restore);
+    return () => document.removeEventListener('click', restore);
+  }, []);
+
+  function change(next: View) {
+    setView(next);
+    playCutePop(720);
+  }
+
+  const minimized = view === 'minimized';
+  const wide = view === 'wide';
 
   return (
-    <div className="window-wrap">
-      <section className="window" id="hero">
-        <header className="window__bar">
-          <span className="window__title">SYS.INIT // GAME &amp; SYSTEMS DEVELOPER PROFILE</span>
-          <span className="dots" aria-hidden="true">
-            <i></i>
-            <i></i>
-            <i></i>
-          </span>
-        </header>
-
-        <div className="window__body">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center text-left">
-            {/* Chibi Character & Interactive Dialogue */}
-            <div className="lg:col-span-5 flex flex-col items-center justify-center">
-              <ChibiAvatar />
-            </div>
-
-            {/* Profile Intro & Technical Scope */}
-            <div className="lg:col-span-7 space-y-4">
-              <div>
-                <div className="tag-row mb-2">
-                  <span className="tag">TERMINAL_ACTIVE</span>
-                  <span className="tag">IIIT VADODARA (2023–2027)</span>
-                  <span className="tag">CPI: {PERSONAL_INFO.cpi}</span>
-                </div>
-
-                <h1 className="text-3xl sm:text-4xl md:text-5xl font-bold tracking-tight mb-2">
-                  {PERSONAL_INFO.name}
-                </h1>
-                <p className="text-base sm:text-lg font-bold" style={{ color: 'var(--purple-d)' }}>
-                  {PERSONAL_INFO.roleTitle}
-                </p>
-              </div>
-
-              {/* Bio & System Focus in high-contrast card__inset */}
-              <div className="card__inset space-y-3" style={{ background: 'var(--cream)', lineHeight: '1.6' }}>
-                <p className="m-0 text-sm sm:text-base font-normal">
-                  {PERSONAL_INFO.bio}
-                </p>
-
-                <div className="pt-2 border-t border-[var(--ink)]/20 flex flex-wrap gap-2 text-xs">
-                  <span className="tag" style={{ background: 'var(--paper)' }}>📍 {PERSONAL_INFO.location}</span>
-                  <span className="tag" style={{ background: 'var(--paper)' }}>🎮 Unreal Engine 5 &amp; SDL3</span>
-                  <span className="tag" style={{ background: 'var(--paper)' }}>⚡ C++ Systems &amp; Allocators</span>
-                  <span className="tag" style={{ background: 'var(--paper)' }}>📐 CPU 3D Rasterization</span>
-                </div>
-              </div>
-
-              {/* Action Buttons styled strictly with .btn & .btn--secondary */}
-              <div className="space-y-2.5 pt-2">
-                <div className="flex flex-wrap items-center gap-2.5">
-                  <button
-                    type="button"
-                    onClick={() => handleScrollTo('projects')}
-                    className="btn"
-                  >
-                    <span>view projects &gt;&gt;</span>
-                  </button>
-
-                  <a
-                    href={PRIMARY_RESUME.file}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="btn"
-                    style={{ background: 'var(--yellow)' }}
-                    title="Download Primary Resume (Resume Q)"
-                  >
-                    <span>📄 resume.pdf (primary)</span>
-                  </a>
-
-                  <button
-                    type="button"
-                    onClick={() => handleScrollTo('contact')}
-                    className="btn btn--secondary"
-                  >
-                    <span>contact pad</span>
-                  </button>
-
-                  <a
-                    href={PERSONAL_INFO.github}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="btn btn--secondary"
-                    title="View GitHub profile"
-                  >
-                    <span>github</span>
-                  </a>
-
-                  <a
-                    href={PERSONAL_INFO.linkedin}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="btn btn--secondary"
-                    title="View LinkedIn profile"
-                  >
-                    <span>linkedin</span>
-                  </a>
-                </div>
-
-                {/* Clearly labelled alternative resumes */}
-                <div className="flex flex-wrap items-center gap-2 pt-1">
-                  <span className="label text-[11px]" style={{ color: 'var(--purple-d)' }}>
-                    ALT RESUMES:
-                  </span>
-                  {ALTERNATIVE_RESUMES.map((res) => (
-                    <a
-                      key={res.file}
-                      href={res.file}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="btn btn--secondary"
-                      style={{ padding: '4px 12px', fontSize: '0.72rem' }}
-                      title={`Download ${res.name}`}
-                    >
-                      <span>📄 {res.name}</span>
-                    </a>
-                  ))}
-                </div>
-              </div>
+    <section aria-label="About Uday" id="hero" className={'profile ' + view}>
+      {view === 'closed' ? (
+        <button type="button" className="btn" onClick={() => change('normal')}>
+          <img src="/computer.svg" alt="" width="24" /> Reopen profile
+        </button>
+      ) : (
+        <div className="window">
+          <div className="title-bar">
+            <span className="file"><Terminal size={21} strokeWidth={3} />about_me.exe</span>
+            <div className="window-controls">
+              <button type="button" aria-label={minimized ? 'Restore profile' : 'Minimize profile'}
+                onClick={() => change(minimized ? 'normal' : 'minimized')}><Minus /></button>
+              <button type="button" aria-label={wide ? 'Restore profile size' : 'Enlarge profile'}
+                onClick={() => change(wide ? 'normal' : 'wide')}><Square /></button>
+              <button type="button" aria-label="Close profile" onClick={() => change('closed')}><X /></button>
             </div>
           </div>
+          {!minimized && <div className="intro">
+            <div className="bio">
+              <p className="greeting">Hi, I’m <Heart /></p>
+              <h1>{PROFILE.name}</h1>
+              <p className="role">C++ Systems &amp; Graphics Programmer</p>
+              <p className="intro-text">I’m a final-year CS student at IIIT Vadodara. I build game engines, software renderers, and low-level tools in C++.</p>
+              <div className="actions">
+                <a className="btn primary" href="#projects" onClick={() => playCutePop()}>View projects <ArrowDown /></a>
+                <a className="btn" href="#contact" onClick={() => playCutePop()}><Mail /> Contact me</a>
+              </div>
+              <div className="links"><SocialLinks /><span className="location"><MapPin size={18} /> India</span></div>
+            </div>
+            <ChibiAvatar />
+          </div>}
         </div>
-      </section>
-
-      {/* Decorative Sparkle SVG overlapping top-right corner */}
-      <Decoration position="top-right" type="sparkle" />
-    </div>
+      )}
+    </section>
   );
-};
+}
